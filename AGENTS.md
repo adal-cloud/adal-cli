@@ -7,7 +7,7 @@ Instructions for an agent in this repository.
 - `PROJECT_CONTEXT.md` — decisions.
 - `README.md` — the developer contract.
 
-`PROJECT_CONTEXT.md` is the source of product decisions. `README.md` repeats that contract. If the files diverge, stop and align both with the user. Do not record open questions, implementation steps, or future work in either file.
+`PROJECT_CONTEXT.md` is the source of product decisions. `README.md` repeats that contract. If the files diverge, align both within the agreed contract; ask the user only for a missing product decision. Do not record open questions, implementation steps, or future work in either file.
 
 A decision goes into `PROJECT_CONTEXT.md` only after the user confirms it. A contract change also updates `README.md`.
 
@@ -27,7 +27,7 @@ Cover contract behavior in the same change: flags, signals, the session, the ass
 
 Tests use in-process servers and fakes. They do not start CLI Server and do not need a database, a broker, credentials, or an external network. From the repository root, run `gofmt -l cmd internal`, `go test ./...`, `go vet ./...`, and `go build ./...`. `go test -race` is not required where `gcc` is absent.
 
-If a behavior change means existing tests must be rewritten, stop first and say which tests diverge and why. Do not change those tests in that same edit.
+For an authorized behavior change, update incompatible test expectations and explain the reason in the existing plan. Preserve checks for unchanged behavior.
 
 ## Language
 
