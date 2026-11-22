@@ -200,7 +200,7 @@ The same bytes are sent again until:
 {"type":"report_ack","version":3,"request_id":"<uuid>","attempt_id":"<uuid>"}
 ```
 
-The acknowledgement removes the pending report. It keeps the delivery result. A lost acknowledgement is sent again on the next connection. That resend does not consume an HTTP attempt. The report is sent when the attempt finishes. Reports are not sent in a batch.
+The acknowledgement removes the pending report. It keeps the delivery result. If the acknowledgement is lost, the stored report is sent again on the next connection. That resend does not consume an HTTP attempt. The report is sent when the attempt finishes. Reports are not sent in a batch.
 
 `attempt_conflict`, `unknown_assignment`, `unknown_endpoint`, and `invalid_report` stop that report. With `attempt_id` set, the assignment remains. A report that cannot be built is not sent. The stdout block title is `Report was not stored`.
 
