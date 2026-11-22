@@ -1,25 +1,27 @@
 # Security Policy
 
+## Supported Versions
+
+Only the latest stable release of Adal CLI receives security fixes. See the [releases page](https://github.com/adal-cloud/adal-cli/releases) for the current version.
+
 ## Reporting a Vulnerability
 
-If you believe you have found a security vulnerability in Adal CLI, please do not disclose it in a public GitHub issue before a fix is available.
+Report suspected vulnerabilities in Adal CLI privately using **Report a vulnerability** on the repository’s [Security Advisories page](https://github.com/adal-cloud/adal-cli/security/advisories). If the button is unavailable, email [security@adal.cloud](mailto:security@adal.cloud).
 
-Please report it privately using GitHub’s **Report a vulnerability** feature in the repository’s Security section.
+Where possible, include:
 
-If private vulnerability reporting is unavailable, contact:
+- A brief description of the vulnerability and its potential impact
+- The affected Adal CLI version or versions
+- Your operating system, architecture, and installation method
+- Steps to reproduce the issue and any relevant logs or configuration
+- A suggested fix or mitigation, if you have one
 
-* Email: [security@adal.cloud](mailto:security@adal.cloud)
+Remove API tokens, credentials, and real webhook payloads from commands, logs, and configuration before sharing them.
 
-Please include, where possible:
+## Response and Disclosure
 
-* A description of the vulnerability
-* Affected versions
-* Steps to reproduce
-* Potential impact
-* Any suggested remediation
+You should receive an acknowledgement within 7 days. We investigate confirmed vulnerabilities and work to address them as soon as reasonably possible.
 
-You should receive an acknowledgement within 7 days. Confirmed vulnerabilities will be investigated and addressed as soon as reasonably possible.
+Please coordinate any public disclosure with us so users have time to apply a fix or mitigation. We may publish a GitHub Security Advisory after releasing a fix. We credit reporters unless they prefer to remain anonymous.
 
-After a fix is released, the vulnerability may be disclosed publicly through a GitHub Security Advisory. Reporters will be credited unless they prefer to remain anonymous.
-
-For general security improvements that do not expose an exploitable vulnerability, opening a public GitHub issue is welcome.
+General security improvements that do not disclose a vulnerability are welcome as public GitHub issues.
