@@ -1,27 +1,51 @@
 # Adal CLI
 
-Delivers Inbound webhooks to local applications and connects HTTP Tunnels.
+Adal CLI connects local applications to [Adal Cloud](https://adal.cloud).
+Use it to receive webhooks during development or give a local HTTP service a public HTTPS address.
 
-Product decisions are in `PROJECT_CONTEXT.md`. This file repeats the contract and describes what the process does.
+| Use case | What the CLI does | Setup guide |
+|----------|-------------------|-------------|
+| Inbound webhook delivery | Delivers accepted webhooks to configured endpoints. Saves delivery progress and retries failed attempts. | [Deliver webhooks locally](https://adal.cloud/en/docs/inbound/adal-cli) |
+| HTTP Tunnels | Forwards requests to a configured HTTP service and streams its response back to the caller. Tunnel requests have no delivery queue, HTTP retries, or replay. | [Connect an HTTP Tunnel](https://adal.cloud/en/docs/tunnels/adal-cli) |
+
+[Documentation](https://adal.cloud/en/docs) · [Dashboard](https://dashboard.adal.cloud) · [Downloads](https://github.com/adal-cloud/adal-cli/releases)
+
+## Quick start
+
+1. Download the archive for your OS and processor from [GitHub Releases](https://github.com/adal-cloud/adal-cli/releases). Verify its checksum and extract it. See [Install](#install) for archive details.
+2. Start your local application. In the [Dashboard](https://dashboard.adal.cloud), configure an Inbound CLI Channel or an HTTP Tunnel with an endpoint URL reachable from this computer. For Inbound delivery, connect the Channel to a Server through an enabled Router. Follow the setup guide for your use case above.
+3. Issue a CLI token for that Channel or Tunnel. Run the client from the extracted archive's directory. Replace `YOUR_CLI_TOKEN` with the issued secret.
+
+Linux or macOS:
+
+```sh
+./adal-cli --token 'YOUR_CLI_TOKEN'
+```
+
+Windows PowerShell:
+
+```powershell
+.\adal-cli.exe --token 'YOUR_CLI_TOKEN'
+```
+
+The token selects Inbound delivery or HTTP Tunnel mode. An account API token cannot replace a CLI token.
+The default connection address is `wss://cli.adal.cloud`.
+Keep the CLI running while using your local application.
+
+For Inbound, send a test request to your Server URL. Check your application's log and the delivery attempt in the Dashboard.
+For a Tunnel, call its public HTTPS URL. Check that the caller receives your local application's response.
 
 ## Install
 
-Download an archive from [GitHub Releases](https://github.com/adal-cloud/adal-cli/releases).
 Linux and macOS use `.tar.gz`. Windows uses `.zip`.
 Each system has `amd64` and `arm64` builds. `darwin` means macOS.
 Choose `amd64` for Intel or AMD processors. Choose `arm64` for ARM processors, including Apple Silicon.
 Verify the archive against `checksums.txt` before extracting it.
 Each archive includes the binary, this README, the MIT license, the security policy, and `build-info.json` with its version, source commit, OS, and architecture.
-
-On Linux or macOS, extract the archive and run `./adal-cli --token <secret>`.
-In PowerShell, extract the ZIP and run `.\adal-cli.exe --token <secret>`.
 The binaries are not code-signed or notarized.
 
 Release builds and publication run manually in GitHub Actions. Pushes, tags, and pull requests do not start them.
-See [release instructions](docs/releases.md) for build-only runs and publication.
-
-Use the CLI token issued for your Inbound Channel or HTTP Tunnel.
-For setup, see the [Adal CLI guide](https://adal.cloud/en/docs/inbound/adal-cli).
+See the [release instructions](https://github.com/adal-cloud/adal-cli/blob/main/docs/releases.md) for build-only runs and publication.
 
 ## Inbound delivery
 
@@ -30,6 +54,8 @@ The process keeps one WebSocket session to CLI Server. It accepts assignments. I
 Go 1.27. The command is `cmd/cli`. The WebSocket library is `github.com/coder/websocket` v1.8.15. The client has no database. It has no message broker.
 
 ## Run
+
+Source module: `github.com/adal-cloud/adal-cli`.
 
 ```text
 go run ./cmd/cli --token <secret>
