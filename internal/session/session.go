@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"net/http"
 	"sync"
 	"time"
 
@@ -36,10 +37,11 @@ type delivery interface {
 }
 
 const (
-	frameLimit   = 256 << 20
-	sessionPath  = "/v1/session"
-	helloVersion = 1
-	frameVersion = 3
+	frameLimit                = 256 << 20
+	sessionPath               = "/v1/session"
+	deliveryCancelSubprotocol = "adal.delivery.cancel.v1"
+	helloVersion              = 1
+	frameVersion              = 3
 )
 
 // Run dials the host's /v1/session and keeps the session until ctx is cancelled.
@@ -203,7 +205,14 @@ func callAddress(book *journal.Journal, requestID, endpointID string) string {
 }
 
 func connect(ctx context.Context, url, token string, limit int64, book *journal.Journal, work delivery, out *socket, logf func(string)) error {
-	conn, _, err := websocket.Dial(ctx, url, nil)
+	clientID, err := book.ClientID()
+	if err != nil {
+		return err
+	}
+	conn, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{
+		Subprotocols: []string{deliveryCancelSubprotocol},
+		HTTPHeader:   http.Header{"X-Adal-Delivery-Client-Id": {clientID}},
+	})
 	if err != nil {
 		return err
 	}
@@ -224,14 +233,23 @@ func connect(ctx context.Context, url, token string, limit int64, book *journal.
 	emit(logf, console.Event{Title: "Connected"})
 	out.bind(ctx, conn)
 	defer out.unbind()
-	return serve(ctx, conn, book, work, logf)
+	return serveSession(ctx, conn, book, work, logf, conn.Subprotocol() == deliveryCancelSubprotocol)
 }
 
 func serve(ctx context.Context, conn link, book *journal.Journal, work delivery, logf func(string)) error {
+	return serveSession(ctx, conn, book, work, logf, false)
+}
+
+func serveSession(ctx context.Context, conn link, book *journal.Journal, work delivery, logf func(string), awaitReady bool) error {
+	if awaitReady {
+		if gate, ok := work.(interface{ Hold() }); ok {
+			gate.Hold()
+		}
+	}
 	if err := resend(ctx, conn, book, logf); err != nil {
 		return err
 	}
-	if work != nil {
+	if work != nil && !awaitReady {
 		work.Resume()
 	}
 	for {
@@ -241,6 +259,19 @@ func serve(ctx context.Context, conn link, book *journal.Journal, work delivery,
 		}
 		if kind != websocket.MessageText {
 			return errors.New("binary frame")
+		}
+		if awaitReady {
+			var frame struct {
+				Type    string `json:"type"`
+				Version int    `json:"version"`
+			}
+			if json.Unmarshal(data, &frame) == nil && frame.Type == "delivery_ready" && frame.Version == 1 {
+				awaitReady = false
+				if work != nil {
+					work.Resume()
+				}
+				continue
+			}
 		}
 		if err := handleConnected(ctx, conn, book, work, logf, data); err != nil {
 			return err
@@ -329,6 +360,8 @@ func handleConnected(ctx context.Context, conn link, book *journal.Journal, work
 			}
 		}
 		return nil
+	case "delivery_cancel":
+		return handleCancellation(ctx, conn, book, logf, data)
 	case "report_ack":
 		if requestID, attemptID, ok := reportAck(data); ok {
 			if err := persist(ctx, logf, func() error { return book.ForgetReport(requestID, attemptID) }); err != nil {

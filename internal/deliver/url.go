@@ -15,13 +15,16 @@ func Join(base, path, query string) (string, error) {
 	}
 	extra := strings.Trim(path, "/")
 	if extra != "" {
-		basePath := strings.TrimRight(parsed.Path, "/")
-		if basePath == "" {
-			parsed.Path = "/" + extra
-		} else {
-			parsed.Path = basePath + "/" + extra
+		basePath := strings.TrimRight(parsed.EscapedPath(), "/")
+		rawPath := basePath + "/" + extra
+		joinedPath, err := url.PathUnescape(rawPath)
+		if err != nil {
+			// Older assignments could carry a literal percent in the path.
+			literal := url.URL{Path: extra}
+			rawPath = basePath + "/" + literal.EscapedPath()
+			joinedPath, _ = url.PathUnescape(rawPath)
 		}
-		parsed.RawPath = ""
+		parsed.Path, parsed.RawPath = joinedPath, rawPath
 	}
 	if query != "" {
 		if parsed.RawQuery == "" {

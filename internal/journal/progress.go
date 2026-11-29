@@ -37,7 +37,7 @@ func (j *Journal) BeginAttempt(requestID, endpointID string) (string, bool, erro
 	var ok bool
 	err := j.commit(func(state *snapshot) error {
 		current := state.item(requestID)
-		if current == nil || current.pauseReason != "" {
+		if current == nil || current.pauseReason != "" || state.cancelled[cancellationKey(requestID, endpointID)] {
 			return nil
 		}
 		d := state.delivery(requestID, endpointID)
@@ -93,7 +93,7 @@ func (j *Journal) FinishAttempt(requestID, endpointID, attemptID string, result 
 			requestID: requestID, endpointID: endpointID, attemptID: attemptID, frame: append([]byte(nil), frame...),
 		})
 		decision.Frame = append([]byte(nil), frame...)
-		if result.Outcome == OutcomeSuccess || number >= attemptBudget || d.budget >= attemptBudget {
+		if result.Outcome == OutcomeSuccess || number >= attemptBudget || d.budget >= attemptBudget || state.cancelled[cancellationKey(requestID, endpointID)] {
 			d.final = true
 			d.next = nil
 			return nil
@@ -159,7 +159,7 @@ func (j *Journal) Recover(now time.Time) error {
 				d.attempts = append(d.attempts, attemptRec{attemptID: id, number: number, outcome: OutcomeFailure, error: "attempt interrupted"})
 				state.reports = append(state.reports, storedReport{requestID: requestID, endpointID: endpointID, attemptID: id, frame: frame})
 				d.inflight = ""
-				if d.final {
+				if d.final || state.cancelled[cancellationKey(requestID, endpointID)] {
 					continue
 				}
 				if d.budget >= attemptBudget || d.reported() >= attemptBudget {
@@ -180,7 +180,7 @@ func (j *Journal) Plan(requestID, endpointID string, now time.Time) (string, tim
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	current := j.state.item(requestID)
-	if current == nil || current.pauseReason != "" {
+	if current == nil || current.pauseReason != "" || j.state.cancelled[cancellationKey(requestID, endpointID)] {
 		return PlanSkip, time.Time{}
 	}
 	var endpoint Endpoint
@@ -220,7 +220,7 @@ func (j *Journal) PendingSendable() [][]byte {
 	defer j.mu.Unlock()
 	var out [][]byte
 	for _, report := range j.state.reports {
-		if current := j.state.item(report.requestID); current != nil && current.pauseReason != "" {
+		if current := j.state.item(report.requestID); current != nil && current.pauseReason != "" && !j.state.cancelled[cancellationKey(report.requestID, report.endpointID)] {
 			continue
 		}
 		out = append(out, append([]byte(nil), report.frame...))

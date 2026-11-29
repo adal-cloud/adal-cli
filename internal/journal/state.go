@@ -2,15 +2,18 @@ package journal
 
 import (
 	"encoding/json"
+	"maps"
 	"time"
 
 	"github.com/adal-cloud/adal-cli/internal/headerwire"
 )
 
 type snapshot struct {
-	order   []string
-	items   map[string]*item
-	reports []storedReport
+	clientID  string
+	cancelled map[string]bool
+	order     []string
+	items     map[string]*item
+	reports   []storedReport
 }
 
 type item struct {
@@ -41,14 +44,16 @@ type attemptRec struct {
 }
 
 func newSnapshot() snapshot {
-	return snapshot{items: map[string]*item{}}
+	return snapshot{items: map[string]*item{}, cancelled: map[string]bool{}}
 }
 
 func (s snapshot) clone() snapshot {
 	out := snapshot{
-		order:   append([]string(nil), s.order...),
-		items:   make(map[string]*item, len(s.items)),
-		reports: make([]storedReport, len(s.reports)),
+		clientID:  s.clientID,
+		cancelled: maps.Clone(s.cancelled),
+		order:     append([]string(nil), s.order...),
+		items:     make(map[string]*item, len(s.items)),
+		reports:   make([]storedReport, len(s.reports)),
 	}
 	for i, report := range s.reports {
 		out.reports[i] = report
@@ -165,6 +170,8 @@ func (rec attemptRec) result(endpointID string) Result {
 }
 
 type fileState struct {
+	ClientID    string           `json:"client_id,omitempty"`
+	Cancelled   map[string]bool  `json:"cancelled_endpoints,omitempty"`
 	Assignments []fileAssignment `json:"assignments"`
 	Reports     []fileReport     `json:"reports"`
 }
@@ -219,7 +226,7 @@ type fileReport struct {
 }
 
 func (s snapshot) file() fileState {
-	out := fileState{Reports: []fileReport{}}
+	out := fileState{ClientID: s.clientID, Cancelled: s.cancelled, Reports: []fileReport{}}
 	for _, report := range s.reports {
 		out.Reports = append(out.Reports, fileReport{
 			RequestID: report.requestID, EndpointID: report.endpointID, AttemptID: report.attemptID,
@@ -282,6 +289,8 @@ func (s snapshot) file() fileState {
 
 func (file fileState) snapshot() snapshot {
 	out := newSnapshot()
+	out.clientID = file.ClientID
+	maps.Copy(out.cancelled, file.Cancelled)
 	for _, report := range file.Reports {
 		out.reports = append(out.reports, storedReport{
 			requestID: report.RequestID, endpointID: report.EndpointID, attemptID: report.AttemptID,

@@ -26,6 +26,8 @@ The process appends `/v1/session` to the selected host. The default session addr
 
 There is no environment variable for the token.
 
+Endpoint cancellation uses the negotiated `adal.delivery.cancel.v1` WebSocket subprotocol. The client sends its stable journal ID in `X-Adal-Delivery-Client-ID`. A server that supports cancellation sends pending `delivery_cancel` frames before `delivery_ready`. The client resumes queued work after applying those controls. It records cancellation for the selected Endpoint on disk and lets any started call finish. The `delivery_cancel_ack` goes out after every report for that Endpoint is acknowledged. An older server keeps the previous session behavior.
+
 ## Journal
 
 The journal directory is the user configuration directory joined with `adal-cli/journals/<sha256 hex of host>/<sha256 hex of token>`. The path does not contain the token. The files do not contain the token. One directory is one server and one channel.

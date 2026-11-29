@@ -1,6 +1,12 @@
 package deliver
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/adal-cloud/adal-cli/internal/journal"
+)
 
 func TestJoin(t *testing.T) {
 	tests := []struct {
@@ -19,6 +25,8 @@ func TestJoin(t *testing.T) {
 		{"https://example.test/hook%20name", "orders", "", "https://example.test/hook%20name/orders"},
 		{"https://example.test/hook%20name/", "///", "", "https://example.test/hook%20name/"},
 		{"https://example.test/hook/", "/", "", "https://example.test/hook/"},
+		{"https://example.test/base%2fpath%2F/", "/one%2Ftwo", "key=%2F+a", "https://example.test/base%2fpath%2F/one%2Ftwo?key=%2F+a"},
+		{"https://example.test/base%2F/", "/literal%path", "", "https://example.test/base%2F/literal%25path"},
 	}
 	for _, tc := range tests {
 		got, err := Join(tc.base, tc.path, tc.query)
@@ -55,5 +63,26 @@ func TestJoinRejectsNonHTTP(t *testing.T) {
 		if _, err := Join(base, "/orders", ""); err == nil {
 			t.Fatalf("Join(%q) succeeded", base)
 		}
+	}
+}
+
+func TestCallPreservesEscapedRequestTarget(t *testing.T) {
+	received := make(chan string, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received <- r.RequestURI
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	assignment := sampleAssignment()
+	assignment.Path = "/one%2Ftwo"
+	assignment.Query = "key=%2F+a"
+	endpoint := journal.Endpoint{ID: endpointA, URL: srv.URL + "/base%2fpath%2F/", Enabled: true}
+	result := Call(t.Context(), NewClient(), assignment, endpoint)
+	if result.Status != http.StatusNoContent {
+		t.Fatalf("result = %+v", result)
+	}
+	if target := <-received; target != "/base%2fpath%2F/one%2Ftwo?key=%2F+a" {
+		t.Fatalf("request target = %q", target)
 	}
 }

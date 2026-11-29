@@ -72,6 +72,7 @@ type Scheduler struct {
 	waiting map[string]struct{}
 	dropped map[string]struct{}
 	paused  map[string]struct{}
+	hold    chan struct{}
 }
 
 // NewScheduler starts no goroutines until Submit.
@@ -104,8 +105,38 @@ func (s *Scheduler) Resume() {
 	if s == nil || s.book == nil {
 		return
 	}
+	s.mu.Lock()
+	if s.hold != nil {
+		close(s.hold)
+		s.hold = nil
+	}
+	s.mu.Unlock()
 	for _, assignment := range s.book.Stored() {
 		s.offer(assignment)
+	}
+}
+
+// Hold blocks new attempts until the session applies pending delivery controls.
+func (s *Scheduler) Hold() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.hold == nil {
+		s.hold = make(chan struct{})
+	}
+}
+
+func (s *Scheduler) waitForSession() bool {
+	s.mu.Lock()
+	hold := s.hold
+	s.mu.Unlock()
+	if hold == nil {
+		return true
+	}
+	select {
+	case <-hold:
+		return true
+	case <-s.ctx.Done():
+		return false
 	}
 }
 
@@ -286,6 +317,9 @@ func (s *Scheduler) loop(id string) {
 		for {
 			if s.ctx.Err() != nil || s.skipStart(next) {
 				break
+			}
+			if !s.waitForSession() {
+				return
 			}
 			id, ok, err := s.book.BeginAttempt(next.assignment.RequestID, next.endpoint.ID)
 			if err != nil {

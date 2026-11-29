@@ -81,6 +81,8 @@ The release binary is named `adal-cli` (`adal-cli.exe` on Windows).
 The command accepts `--host` and `--token`. It does not implement `-t`, `--verbose`, or `--version` from the legacy client.
 Use `build-info.json` to identify the downloaded release.
 
+Endpoint cancellation uses the negotiated `adal.delivery.cancel.v1` WebSocket subprotocol. The client sends its stable journal ID in `X-Adal-Delivery-Client-ID`. A server that supports cancellation sends pending `delivery_cancel` frames before `delivery_ready`. The client resumes queued work after applying those controls. It records cancellation for the selected Endpoint on disk and lets any started call finish. The `delivery_cancel_ack` goes out after every report for that Endpoint is acknowledged. An older server keeps the previous session behavior.
+
 ## Journal
 
 The directory is the user configuration directory plus `adal-cli/journals/<sha256 hex of host>/<sha256 hex of token>`. The token is not part of the path or the file. `state.json` holds the journal. `state.lock` keeps a single writer. `state.json.tmp` is the unpublished write and is ignored on load.
