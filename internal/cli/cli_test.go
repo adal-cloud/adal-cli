@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"syscall"
@@ -160,12 +162,16 @@ func TestRunUnknownFlag(t *testing.T) {
 }
 
 func TestRunWritesConnectionLog(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	host := "ws://" + ln.Addr().String()
-	ln.Close()
+	attempted := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		select {
+		case attempted <- struct{}{}:
+		default:
+		}
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	host := "ws://" + server.Listener.Addr().String()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -174,7 +180,13 @@ func TestRunWritesConnectionLog(t *testing.T) {
 	go func() {
 		done <- Run(ctx, []string{"--host", host, "--token", "s3cr3t-value"}, &stdout, &stderr)
 	}()
-	time.Sleep(100 * time.Millisecond)
+	select {
+	case <-attempted:
+	case code := <-done:
+		t.Fatalf("Run returned %d before connecting, stderr %q", code, stderr.String())
+	case <-time.After(3 * time.Second):
+		t.Fatal("Run did not attempt to connect")
+	}
 	cancel()
 
 	select {
