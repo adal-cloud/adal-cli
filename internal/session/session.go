@@ -252,6 +252,7 @@ func serveSession(ctx context.Context, conn link, book *journal.Journal, work de
 	if work != nil && !awaitReady {
 		work.Resume()
 	}
+	var parts partBuffer
 	for {
 		kind, data, err := conn.Read(ctx)
 		if err != nil {
@@ -273,7 +274,7 @@ func serveSession(ctx context.Context, conn link, book *journal.Journal, work de
 				continue
 			}
 		}
-		if err := handleConnected(ctx, conn, book, work, logf, data); err != nil {
+		if err := handleFrame(ctx, conn, book, work, logf, data, &parts); err != nil {
 			return err
 		}
 	}
@@ -301,9 +302,26 @@ func handle(book *journal.Journal, work delivery, logf func(string), data []byte
 }
 
 func handleConnected(ctx context.Context, conn link, book *journal.Journal, work delivery, logf func(string), data []byte) error {
-	switch frameType(data) {
-	case "assignment":
+	var parts partBuffer
+	return handleFrame(ctx, conn, book, work, logf, data, &parts)
+}
+
+func handleFrame(ctx context.Context, conn link, book *journal.Journal, work delivery, logf func(string), data []byte, parts *partBuffer) error {
+	kind := frameType(data)
+	switch kind {
+	case "assignment", "assignment_part":
+		var expectedRequest string
+		if kind == "assignment_part" {
+			var err error
+			data, expectedRequest, err = parts.add(data)
+			if err != nil || data == nil {
+				return err
+			}
+		}
 		assignment, err := journal.Parse(data)
+		if expectedRequest != "" && (err != nil || assignment.Version != 5 || assignment.RequestID != expectedRequest) {
+			return errInvalidPart
+		}
 		if err != nil {
 			emit(logf, console.Event{Title: "Ignored frame", Reason: err.Error()})
 			return nil
@@ -314,7 +332,7 @@ func handleConnected(ctx context.Context, conn link, book *journal.Journal, work
 			emit(logf, console.Event{Title: "Assignment was not stored"})
 			return nil
 		}
-		if (assignment.Version == 3 || assignment.Version == 4) && conn != nil {
+		if conn != nil {
 			ack, _ := json.Marshal(map[string]any{"type": "assignment_ack", "version": 3, "request_id": assignment.RequestID})
 			if err := conn.Write(ctx, websocket.MessageText, ack); err != nil {
 				return err

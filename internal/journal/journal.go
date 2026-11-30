@@ -34,8 +34,12 @@ var (
 	uuid4         = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 )
 
+// ValidRequestID reports whether an assignment request ID is canonical.
+func ValidRequestID(id string) bool { return uuidCanonical.MatchString(id) }
+
 // Endpoint is one destination from the assignment snapshot.
 type Endpoint struct {
+	HTTP               *PreparedHTTP
 	AttemptCount       int
 	ID                 string
 	URL                string
@@ -124,7 +128,7 @@ func (j *Journal) commit(fn func(*snapshot) error) error {
 	return nil
 }
 
-// Parse reads an assignment frame of protocol versions 3 and 4.
+// Parse reads an assignment frame of protocol versions 3 through 5.
 // Invalid JSON returns ErrInvalidJSON.
 // A non-assignment JSON value returns ErrNotAssignment.
 // A frame that is missing a required field returns ErrIncomplete.
@@ -146,7 +150,7 @@ func Parse(data []byte) (Assignment, error) {
 		}
 	}
 	var version int
-	if json.Unmarshal(raw["version"], &version) != nil || (version != 3 && version != 4) {
+	if json.Unmarshal(raw["version"], &version) != nil || version < 3 || version > 5 {
 		return Assignment{}, ErrIncomplete
 	}
 	var receivedAt string
@@ -157,7 +161,7 @@ func Parse(data []byte) (Assignment, error) {
 		return Assignment{}, ErrIncomplete
 	}
 	var requestID, method, path, query, body string
-	if json.Unmarshal(raw["request_id"], &requestID) != nil || !uuidCanonical.MatchString(requestID) {
+	if json.Unmarshal(raw["request_id"], &requestID) != nil || !ValidRequestID(requestID) {
 		return Assignment{}, ErrIncomplete
 	}
 	if json.Unmarshal(raw["method"], &method) != nil || method == "" {
@@ -178,7 +182,7 @@ func Parse(data []byte) (Assignment, error) {
 		}
 	}
 	decodeFields := stringMap
-	if version == 4 {
+	if version >= 4 {
 		decodeFields = byteMap
 	}
 	headers, err := decodeFields(raw["headers"])
@@ -195,19 +199,9 @@ func Parse(data []byte) (Assignment, error) {
 	}
 	endpoints := make([]Endpoint, 0, len(encoded))
 	for _, item := range encoded {
-		endpoint, err := parseEndpoint(item)
+		endpoint, err := parseEndpoint(item, version)
 		if err != nil {
 			return Assignment{}, ErrIncomplete
-		}
-		if version == 3 || version == 4 {
-			var e struct {
-				AttemptCount *int   `json:"attempt_count"`
-				State        string `json:"state"`
-			}
-			if json.Unmarshal(item, &e) != nil || e.AttemptCount == nil || *e.AttemptCount < 0 || *e.AttemptCount > attemptBudget || e.State != "pending" {
-				return Assignment{}, ErrIncomplete
-			}
-			endpoint.AttemptCount = *e.AttemptCount
 		}
 		endpoints = append(endpoints, endpoint)
 	}
@@ -223,12 +217,12 @@ func Parse(data []byte) (Assignment, error) {
 	}, nil
 }
 
-func parseEndpoint(data []byte) (Endpoint, error) {
+func parseEndpoint(data []byte, version int) (Endpoint, error) {
 	var raw map[string]json.RawMessage
 	if json.Unmarshal(data, &raw) != nil || raw == nil {
 		return Endpoint{}, ErrIncomplete
 	}
-	for _, key := range []string{"id", "url", "delivery_interval_ms", "idempotency_key", "enabled"} {
+	for _, key := range []string{"id", "url", "delivery_interval_ms", "idempotency_key", "enabled", "attempt_count", "state"} {
 		if _, ok := raw[key]; !ok || string(raw[key]) == "null" {
 			return Endpoint{}, ErrIncomplete
 		}
@@ -248,7 +242,19 @@ func parseEndpoint(data []byte) (Endpoint, error) {
 	if json.Unmarshal(raw["idempotency_key"], &idempotency) != nil || json.Unmarshal(raw["enabled"], &enabled) != nil {
 		return Endpoint{}, ErrIncomplete
 	}
+	var count int
+	var state string
+	if json.Unmarshal(raw["attempt_count"], &count) != nil || count < 0 || count > attemptBudget || json.Unmarshal(raw["state"], &state) != nil || state != "pending" {
+		return Endpoint{}, ErrIncomplete
+	}
+	var http *PreparedHTTP
+	if encoded, ok := raw["http"]; ok {
+		if version != 5 || json.Unmarshal(encoded, &http) != nil || http == nil {
+			return Endpoint{}, ErrIncomplete
+		}
+	}
 	return Endpoint{
+		HTTP: http, AttemptCount: count,
 		ID: id, URL: url, DeliveryIntervalMS: interval,
 		IdempotencyKey: idempotency, Enabled: enabled,
 	}, nil

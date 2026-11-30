@@ -60,6 +60,11 @@ func Call(ctx context.Context, client *http.Client, assignment journal.Assignmen
 		result.Error = errBadURL
 		return result
 	}
+	if endpoint.HTTP != nil {
+		assignment.Body = endpoint.HTTP.Body
+		assignment.Headers = endpoint.HTTP.Headers
+		assignment.Trailers = endpoint.HTTP.Trailers
+	}
 	body, err := decodeBody(assignment.Body)
 	if err != nil {
 		result.Error = errBadBody

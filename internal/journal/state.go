@@ -103,6 +103,14 @@ func cloneAssignment(assignment Assignment) Assignment {
 	out.Headers = cloneHeaders(assignment.Headers)
 	out.Trailers = cloneHeaders(assignment.Trailers)
 	out.Endpoints = append([]Endpoint(nil), assignment.Endpoints...)
+	for i, endpoint := range out.Endpoints {
+		if endpoint.HTTP != nil {
+			h := *endpoint.HTTP
+			h.Headers = cloneHeaders(h.Headers)
+			h.Trailers = cloneHeaders(h.Trailers)
+			out.Endpoints[i].HTTP = &h
+		}
+	}
 	return out
 }
 
@@ -190,11 +198,12 @@ type fileAssignment struct {
 }
 
 type fileEndpoint struct {
-	ID                 string `json:"id"`
-	URL                string `json:"url"`
-	DeliveryIntervalMS int    `json:"delivery_interval_ms"`
-	IdempotencyKey     bool   `json:"idempotency_key"`
-	Enabled            bool   `json:"enabled"`
+	HTTP               *PreparedHTTP `json:"http,omitempty"`
+	ID                 string        `json:"id"`
+	URL                string        `json:"url"`
+	DeliveryIntervalMS int           `json:"delivery_interval_ms"`
+	IdempotencyKey     bool          `json:"idempotency_key"`
+	Enabled            bool          `json:"enabled"`
 }
 
 type fileDelivery struct {
@@ -250,7 +259,8 @@ func (s snapshot) file() fileState {
 		}
 		for _, endpoint := range current.assignment.Endpoints {
 			item.Endpoints = append(item.Endpoints, fileEndpoint{
-				ID: endpoint.ID, URL: endpoint.URL, DeliveryIntervalMS: endpoint.DeliveryIntervalMS,
+				HTTP: endpoint.HTTP,
+				ID:   endpoint.ID, URL: endpoint.URL, DeliveryIntervalMS: endpoint.DeliveryIntervalMS,
 				IdempotencyKey: endpoint.IdempotencyKey, Enabled: endpoint.Enabled,
 			})
 			d := current.deliveries[endpoint.ID]
@@ -304,7 +314,8 @@ func (file fileState) snapshot() snapshot {
 		}
 		for _, endpoint := range stored.Endpoints {
 			assignment.Endpoints = append(assignment.Endpoints, Endpoint{
-				ID: endpoint.ID, URL: endpoint.URL, DeliveryIntervalMS: endpoint.DeliveryIntervalMS,
+				HTTP: endpoint.HTTP,
+				ID:   endpoint.ID, URL: endpoint.URL, DeliveryIntervalMS: endpoint.DeliveryIntervalMS,
 				IdempotencyKey: endpoint.IdempotencyKey, Enabled: endpoint.Enabled,
 			})
 		}
