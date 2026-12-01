@@ -13,7 +13,7 @@ GitHub must have the workflow on the default branch before the Run workflow butt
 5. Run the workflow. Download `adal-cli-VERSION` from the run's **Artifacts** section after success. Build-only runs do not create a tag or release. Artifacts are retained for 14 days.
 
 The workflow checks formatting, runs `go test ./...`, `go vet ./...`, and `go build ./...` on Linux, Windows, and macOS. It then tests the packaging script and cross-compiles with `CGO_ENABLED=0` on Linux.
-Go is selected from `go.mod`. The websocket dependency is unchanged.
+The workflow uses the Go version in `go.mod`.
 
 | System  | Architectures | Archive                               | Executable     |
 |---------|---------------|---------------------------------------|----------------|
@@ -32,7 +32,6 @@ The binaries are not code-signed or notarized.
 
 Run the same workflow with a new version and **Publish a GitHub Release** checked.
 Do not create the version tag beforehand.
-Use a new version for the current protocol; the old releases remain historical downloads.
 
 Publication runs only after all checks, builds, and artifact upload succeed.
 It verifies checksums, creates a tag for the exact built commit, and creates a draft release with the seven files.

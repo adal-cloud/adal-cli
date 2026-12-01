@@ -12,7 +12,7 @@ GitHub is the primary repository. Release builds and publication run manually in
 
 The command accepts `--host` and `--token`. It does not implement `-t`, `--verbose`, or `--version` from the legacy client. Use `build-info.json` to identify the downloaded release.
 
-The client sends `hello` version `1`. The client accepts assignment versions `3`, `4`, and `5`. Upgrade the client before enabling endpoint payload transforms. Assignment acknowledgements, reports, report acknowledgements, and error frames remain version `3`. It does not change CLI Server or any other repository. It has no database. It has no message broker.
+The client sends `hello` version `1`. The client accepts assignment versions `3`, `4`, and `5`. Upgrade the client before enabling endpoint payload transforms. Assignment acknowledgements, reports, report acknowledgements, and error frames remain version `3`. It has no database. It has no message broker.
 
 ## Process
 

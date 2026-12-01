@@ -43,8 +43,6 @@ A comment states an invariant, a constraint, or a failure mode that the followin
 
 `README.md`, `PROJECT_CONTEXT.md`, comments, errors, and logs do not contain the agent workflow, plans, open questions, or a path outside this repository.
 
-Logs and errors do not contain the token, the request body, or request headers. A stdout block for a call shows the call address with user and password removed. Error text does not contain the call address. The report frame does not contain the call address.
-
 ## Superpowers
 
 Use the installed Superpowers plugin.
